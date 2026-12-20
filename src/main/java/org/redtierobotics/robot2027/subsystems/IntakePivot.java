@@ -12,20 +12,24 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.VoltageConfigs;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.GravityTypeValue;
+
+import dev.doglog.DogLog;
+
 import org.redtierobotics.lib.config.MechanismConfigs.ArmConfig;
 import org.redtierobotics.lib.io.IMotor;
-import org.redtierobotics.lib.io.ITalonFX;
 import org.redtierobotics.lib.subsystem.State;
 import org.redtierobotics.lib.subsystem.Subsystem;
+import org.redtierobotics.lib.util.CtreUtil;
 import org.redtierobotics.robot2027.Ports;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.Angle;
 
 public class IntakePivot implements Subsystem {
-	public class IntakePivotState implements State {
+	public class IntakePivotState extends State<IntakePivot> {
 		Angle position;
 
 		public IntakePivotState(Angle position) {
+			super(IntakePivot.this);
 			this.position = position;
 		}
 
@@ -33,15 +37,11 @@ public class IntakePivot implements Subsystem {
 		public void onEnter() {
 			io.setPosition(position);
 		}
-
-		public Subsystem getSubsystem() {
-			return IntakePivot.getInstance();
-		}
 	}
 
 	public ArmConfig config =
 			new ArmConfig(
-					50, Degrees.of(-180), Degrees.of(180), Inches.of(6), PoundSquareInches.of(1000));
+					50, Degrees.of(-180), Degrees.of(180), Inches.of(6), PoundSquareInches.of(100));
 
 	public TalonFX motor = Ports.INTAKE_PIVOT.getTalonFX();
 	public IMotor io =
@@ -62,35 +62,35 @@ public class IntakePivot implements Subsystem {
 
 	public final IntakePivotState DOWN = new IntakePivotState(Degrees.of(0));
 
-	public IntakePivot() {
-		((ITalonFX) io)
-				.configure(
-						new TalonFXConfiguration()
-								.withSlot0(
-										new Slot0Configs()
-												.withKV(0.0)
-												.withKP(20.0)
-												.withKI(0.0)
-												.withKD(0.0)
-												.withKG(0.0)
-												.withGravityType(GravityTypeValue.Arm_Cosine))
-								.withCurrentLimits(
-										new CurrentLimitsConfigs()
-												.withStatorCurrentLimit(40)
-												.withSupplyCurrentLimit(30)
-												.withStatorCurrentLimitEnable(true)
-												.withSupplyCurrentLimitEnable(true))
-								.withMotionMagic(
-										new MotionMagicConfigs()
-												.withMotionMagicAcceleration(50 * 5)
-												.withMotionMagicCruiseVelocity(50 * 2)
-												.withMotionMagicJerk(50 * 10))
-								.withVoltage(
-										new VoltageConfigs().withPeakForwardVoltage(12.0).withPeakReverseVoltage(-12.0))
-								.withFeedback(new FeedbackConfigs().withSensorToMechanismRatio(50)));
+	private IntakePivot() {
+		CtreUtil.applyConfiguration(
+				motor,
+				new TalonFXConfiguration()
+						.withSlot0(
+								new Slot0Configs()
+										.withKV(0.0)
+										.withKP(20.0)
+										.withKI(0.0)
+										.withKD(1.0)
+										.withKG(0.0)
+										.withGravityType(GravityTypeValue.Arm_Cosine))
+						.withCurrentLimits(
+								new CurrentLimitsConfigs()
+										.withStatorCurrentLimit(40)
+										.withSupplyCurrentLimit(30)
+										.withStatorCurrentLimitEnable(true)
+										.withSupplyCurrentLimitEnable(true))
+						.withMotionMagic(
+								new MotionMagicConfigs()
+										.withMotionMagicAcceleration(50 * 5)
+										.withMotionMagicCruiseVelocity(50 * 2)
+										.withMotionMagicJerk(50 * 10))
+						.withVoltage(
+								new VoltageConfigs().withPeakForwardVoltage(12.0).withPeakReverseVoltage(-12.0))
+						.withFeedback(new FeedbackConfigs().withSensorToMechanismRatio(50)));
 	}
 
-	public State getDefaultState() {
+	public State<IntakePivot> getDefaultState() {
 		return HOME;
 	}
 
@@ -99,6 +99,7 @@ public class IntakePivot implements Subsystem {
 	}
 
 	public boolean atTarget() {
+		DogLog.log("attargetpivot", io.positionIsNear(Degrees.of(3)));
 		return io.positionIsNear(Degrees.of(3));
 	}
 }

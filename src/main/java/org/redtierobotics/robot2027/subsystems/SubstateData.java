@@ -22,6 +22,13 @@ public enum SubstateData {
 			Indexer.getInstance().INDEX,
 			IntakePivot.getInstance().DOWN,
 			IntakeRoller.getInstance().INTAKE),
+	WAIT_FOR_PIECE(
+			Arm.getInstance().DOWN,
+			Elevator.getInstance().INTAKE,
+			EndEffector.getInstance().STOP,
+			Indexer.getInstance().INDEX,
+			IntakePivot.getInstance().DOWN,
+			IntakeRoller.getInstance().INTAKE),
 	GRAB_PIECE(
 			Arm.getInstance().HOME,
 			Elevator.getInstance().GRAB,
@@ -85,5 +92,14 @@ public enum SubstateData {
 		this.indexer = indexer;
 		this.intakePivot = intakePivot;
 		this.intakeRoller = intakeRoller;
+	}
+
+	public void applyAll() {
+		arm.apply();
+		elevator.apply();
+		endEffector.apply();
+		indexer.apply();
+		intakePivot.apply();
+		intakeRoller.apply();
 	}
 }

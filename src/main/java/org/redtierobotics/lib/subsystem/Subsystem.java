@@ -1,11 +1,7 @@
 package org.redtierobotics.lib.subsystem;
 
 public interface Subsystem {
-	State getDefaultState();
+	State<? extends Subsystem> getDefaultState();
 
 	void log();
-
-	default void transition(State nextState) {
-		SubsystemManager.getInstance().transition(nextState);
-	}
 }

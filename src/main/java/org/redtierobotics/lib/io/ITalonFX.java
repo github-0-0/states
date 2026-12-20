@@ -7,7 +7,6 @@ import static org.wpilib.units.Units.Volts;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.MotionMagicExpoTorqueCurrentFOC;
 import com.ctre.phoenix6.controls.MotionMagicExpoVoltage;
@@ -24,7 +23,6 @@ import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import dev.doglog.DogLog;
-import org.redtierobotics.lib.util.CtreUtil;
 import org.wpilib.system.Notifier;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -39,6 +37,7 @@ public class ITalonFX implements IMotor {
 	protected String voltageKey;
 	protected String statorCurrentKey;
 	protected String supplyCurrentKey;
+	protected String torqueCurrentKey;
 	protected String temperatureKey;
 	protected String controlRequestKey;
 
@@ -78,6 +77,7 @@ public class ITalonFX implements IMotor {
 	protected StatusSignal<Voltage> voltageSignal;
 	protected StatusSignal<Current> statorCurrentSignal;
 	protected StatusSignal<Current> supplyCurrentSignal;
+	protected StatusSignal<Current> torqueCurrentSignal;
 	protected StatusSignal<Temperature> temperatureSignal;
 
 	protected final Notifier refreshThread;
@@ -89,8 +89,10 @@ public class ITalonFX implements IMotor {
 		voltageKey = key + "/Voltage";
 		statorCurrentKey = key + "/StatorCurrent";
 		supplyCurrentKey = key + "/SupplyCurrent";
+		torqueCurrentKey = key + "/TorqueCurrent";
 		temperatureKey = key + "/Temperature";
 		controlRequestKey = key + "/ControlRequest";
+		DogLog.log(key + "/Id", motor.getDeviceID());
 
 		this.motor = motor;
 		positionSignal = motor.getPosition();
@@ -98,6 +100,7 @@ public class ITalonFX implements IMotor {
 		voltageSignal = motor.getMotorVoltage();
 		statorCurrentSignal = motor.getStatorCurrent();
 		supplyCurrentSignal = motor.getSupplyCurrent();
+		torqueCurrentSignal = motor.getTorqueCurrent();
 		temperatureSignal = motor.getDeviceTemp();
 
 		refreshThread = new Notifier(() -> refresh());
@@ -225,8 +228,14 @@ public class ITalonFX implements IMotor {
 		return velocitySignal.getValue();
 	}
 
+	public Current getCurrent() {
+		return torqueCurrentSignal.getValue();
+	}
+
 	@Override
 	public boolean positionIsNear(Angle eps) {
+		DogLog.log(key + "/diff", getPosition().minus(targetPosition));
+		DogLog.log(key + "/isnear", getPosition().isNear(targetPosition, eps));
 		return getPosition().isNear(targetPosition, eps);
 	}
 
@@ -242,6 +251,7 @@ public class ITalonFX implements IMotor {
 				voltageSignal,
 				statorCurrentSignal,
 				supplyCurrentSignal,
+				torqueCurrentSignal,
 				temperatureSignal);
 	}
 
@@ -257,8 +267,10 @@ public class ITalonFX implements IMotor {
 		DogLog.log(voltageKey, voltageSignal.getValue());
 		DogLog.log(statorCurrentKey, statorCurrentSignal.getValue());
 		DogLog.log(supplyCurrentKey, supplyCurrentSignal.getValue());
+		DogLog.log(torqueCurrentKey, torqueCurrentSignal.getValue());
 		DogLog.log(temperatureKey, temperatureSignal.getValue());
 		DogLog.log(controlRequestKey, motor.getAppliedControl().getName());
+		DogLog.log(key + "/target", targetPosition);
 	}
 
 	public void setSlot(int slot) {
@@ -272,10 +284,6 @@ public class ITalonFX implements IMotor {
 		motionMagicVelocityTorqueCurrentFOC.withSlot(slot);
 		motionMagicExpoVoltage.withSlot(slot);
 		motionMagicExpoTorqueCurrentFOC.withSlot(slot);
-	}
-
-	public void configure(TalonFXConfiguration config) {
-		CtreUtil.applyConfiguration(motor, config);
 	}
 
 	public TalonFX getMotor() {

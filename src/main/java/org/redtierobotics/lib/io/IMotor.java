@@ -46,6 +46,8 @@ public interface IMotor {
 
 	AngularVelocity getVelocity();
 
+	Current getCurrent();
+
 	boolean positionIsNear(Angle eps);
 
 	boolean velocityIsNear(AngularVelocity eps);

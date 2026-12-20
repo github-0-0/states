@@ -32,7 +32,7 @@ public class ElevatorSimulation implements Simulation {
 			Distance startingHeight,
 			DCMotor gearbox,
 			double... measurementStdDevs) {
-		rotorToMechanismRatio = gearRatio / (2 * Math.PI) * sprocketRadius.in(Meters);
+		rotorToMechanismRatio = gearRatio / (2 * Math.PI * sprocketRadius.in(Meters));
 		sim =
 				new ElevatorSim(
 						gearbox,

@@ -38,7 +38,7 @@ public class Robot extends TimedRobot {
 		DogLog.setOptions(
 				new DogLogOptions().withCaptureDs(true).withLogExtras(true).withNtTunables(true));
 
-		sm = new SubsystemManager();
+		sm = SubsystemManager.getInstance();
 		sm.registerSubsystem(Arm.getInstance());
 		sm.registerSubsystem(Elevator.getInstance());
 		sm.registerSubsystem(EndEffector.getInstance());

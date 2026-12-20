@@ -20,26 +20,42 @@ public class SubsystemManager {
 	}
 
 	List<Subsystem> subsystems = new ArrayList<>();
-	Map<Subsystem, State> states = new HashMap<>();
+	Map<Subsystem, State<? extends Subsystem>> states = new HashMap<>();
 
-	private static record Transition(Subsystem subsystem, State state, State nextState) {}
+	private static record Transition<S extends Subsystem>(
+			S subsystem,
+			State<S> nextState) {}
 
-	ConcurrentLinkedQueue<Transition> transitions = new ConcurrentLinkedQueue<>();
+	ConcurrentLinkedQueue<Transition<?>> transitions = new ConcurrentLinkedQueue<>();
 
-	public SubsystemManager() {}
+	private SubsystemManager() {}
 
 	public void registerSubsystem(Subsystem subsystem) {
 		subsystems.add(subsystem);
-		states.put(subsystem, subsystem.getDefaultState());
+
+		State<? extends Subsystem> defaultState =
+				subsystem.getDefaultState();
+
+		states.put(subsystem, defaultState);
+		defaultState.onEnter();
 	}
 
 	public void periodic() {
-		Transition transition;
+		Transition<?> transition;
 
 		while ((transition = transitions.poll()) != null) {
-			states.put(transition.subsystem(), transition.nextState());
+			State<?> current = states.get(transition.subsystem());
 
-			transition.state().onExit();
+			if (current == null) {
+				throw new IllegalStateException("Subsystem not registered: " + transition.subsystem());
+			}
+
+			if (current == transition.nextState()) {
+				continue;
+			}
+
+			current.onExit();
+			states.put(transition.subsystem(), transition.nextState());
 			transition.nextState().onEnter();
 		}
 
@@ -50,13 +66,13 @@ public class SubsystemManager {
 		}
 	}
 
-	void transition(State nextState) {
-		Subsystem subsystem = nextState.getSubsystem();
+	<S extends Subsystem> void transition(State<S> nextState) {
+		transitions.add(
+			new Transition<S>(nextState.getSubsystem(), nextState));
+	}
 
-		if (states.get(subsystem) == nextState) {
-			return;
-		}
-
-		transitions.add(new Transition(subsystem, states.get(subsystem), nextState));
+	@SuppressWarnings("unchecked")
+	public <S extends Subsystem> State<S> getState(S subsystem) {
+		return (State<S>) states.get(subsystem);
 	}
 }
