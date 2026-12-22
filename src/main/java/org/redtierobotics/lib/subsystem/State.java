@@ -1,23 +1,9 @@
 package org.redtierobotics.lib.subsystem;
 
-public abstract class State<S extends Subsystem> {
-	public S subsystem;
+public interface State<S extends Subsystem> {
+	default void onEnter(S subsystem) {}
 
-	public State(S subsystem) {
-		this.subsystem = subsystem;
-	}
+	default void periodic(S subsystem) {}
 
-	public void onEnter() {}
-
-	public void periodic() {}
-
-	public void onExit() {}
-
-	S getSubsystem() {
-		return subsystem;
-	}
-
-	public void apply() {
-		SubsystemManager.getInstance().transition(this);
-	}
+	default void onExit(S subsystem) {}
 }

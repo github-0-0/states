@@ -17,7 +17,7 @@ import org.wpilib.units.measure.Voltage;
 
 public class ITalonFXWithFollowers extends ITalonFX {
 	public record TalonFXFollower(TalonFX talonFx, MotorAlignmentValue alignment, String name) {}
-	
+
 	protected String[] motorNames;
 	protected String[] positionKeys;
 	protected String[] velocityKeys;
@@ -55,7 +55,7 @@ public class ITalonFXWithFollowers extends ITalonFX {
 		motorNames = new String[followers.length + 1];
 		motorNames[0] = "Main";
 		for (int i = 0; i < followers.length; i++) {
-			motorNames[i + 1] = followers[i].name; 
+			motorNames[i + 1] = followers[i].name;
 		}
 
 		motors = new TalonFX[followers.length + 1];

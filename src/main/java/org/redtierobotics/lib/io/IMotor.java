@@ -4,12 +4,42 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import org.redtierobotics.lib.io.ITalonFXWithFollowers.TalonFXFollower;
 import org.redtierobotics.lib.sim.Simulation;
 import org.wpilib.framework.RobotBase;
+import org.wpilib.units.AngleUnit;
+import org.wpilib.units.AngularVelocityUnit;
+import org.wpilib.units.CurrentUnit;
+import org.wpilib.units.DimensionlessUnit;
+import org.wpilib.units.Measure;
+import org.wpilib.units.Unit;
+import org.wpilib.units.VoltageUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Voltage;
 
 public interface IMotor {
+	public static enum ControlMode {
+		NEUTRAL(DimensionlessUnit.class),
+		DUTY_CYCLE(DimensionlessUnit.class),
+		VOLTAGE(VoltageUnit.class),
+		CURRENT(CurrentUnit.class),
+		POSITION_VOLTAGE(AngleUnit.class),
+		POSITION_VOLTAGE_TRAPEZOIDAL(AngleUnit.class),
+		POSITION_VOLTAGE_EXPONENTIAL(AngleUnit.class),
+		POSITION_CURRENT(AngleUnit.class),
+		POSITION_CURRENT_TRAPEZOIDAL(AngleUnit.class),
+		POSITION_CURRENT_EXPONENTIAL(AngleUnit.class),
+		VELOCITY_VOLTAGE(AngularVelocityUnit.class),
+		VELOCITY_VOLTAGE_TRAPEZOIDAL(AngularVelocityUnit.class),
+		VELOCITY_CURRENT(AngularVelocityUnit.class),
+		VELOCITY_CURRENT_TRAPEZOIDAL(AngularVelocityUnit.class);
+
+		public final Class<? extends Unit> unit;
+
+		private ControlMode(Class<? extends Unit> unit) {
+			this.unit = unit;
+		}
+	}
+
 	public static enum RunMode {
 		VOLTAGE,
 		VOLTAGE_TRAPEZOIDAL,
@@ -18,6 +48,67 @@ public interface IMotor {
 		CURRENT,
 		CURRENT_TRAPEZOIDAL,
 		CURRENT_EXPONENTIAL
+	}
+
+	default void setControl(ControlMode mode, Measure<?> value) {
+		if (value.baseUnit().getClass().equals(mode.unit)) {
+			switch (mode) {
+				case CURRENT:
+					setCurrent((Current) value);
+					break;
+				case DUTY_CYCLE:
+					setDutyCycle(value.baseUnitMagnitude());
+					break;
+				case NEUTRAL:
+					setNeutral();
+					break;
+				case POSITION_CURRENT:
+					setRunMode(RunMode.CURRENT);
+					setPosition((Angle) value);
+					break;
+				case POSITION_CURRENT_EXPONENTIAL:
+					setRunMode(RunMode.CURRENT_EXPONENTIAL);
+					setPosition((Angle) value);
+					break;
+				case POSITION_CURRENT_TRAPEZOIDAL:
+					setRunMode(RunMode.CURRENT_TRAPEZOIDAL);
+					setPosition((Angle) value);
+					break;
+				case POSITION_VOLTAGE:
+					setRunMode(RunMode.VOLTAGE);
+					setPosition((Angle) value);
+					break;
+				case POSITION_VOLTAGE_EXPONENTIAL:
+					setRunMode(RunMode.VOLTAGE_EXPONENTIAL);
+					setPosition((Angle) value);
+					break;
+				case POSITION_VOLTAGE_TRAPEZOIDAL:
+					setRunMode(RunMode.VOLTAGE_TRAPEZOIDAL);
+					setPosition((Angle) value);
+					break;
+				case VELOCITY_CURRENT:
+					setRunMode(RunMode.CURRENT);
+					setVelocity((AngularVelocity) value);
+					break;
+				case VELOCITY_CURRENT_TRAPEZOIDAL:
+					setRunMode(RunMode.CURRENT_TRAPEZOIDAL);
+					setVelocity((AngularVelocity) value);
+					break;
+				case VELOCITY_VOLTAGE:
+					setRunMode(RunMode.VOLTAGE);
+					setVelocity((AngularVelocity) value);
+					break;
+				case VELOCITY_VOLTAGE_TRAPEZOIDAL:
+					setRunMode(RunMode.VOLTAGE_TRAPEZOIDAL);
+					setVelocity((AngularVelocity) value);
+					break;
+				case VOLTAGE:
+					setVoltage((Voltage) value);
+					break;
+			}
+		} else {
+			throw new IllegalArgumentException("Units do not match");
+		}
 	}
 
 	void setRunMode(RunMode mode);

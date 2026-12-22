@@ -1,4 +1,3 @@
-
 package org.redtierobotics.lib;
 
 import static org.wpilib.units.Units.Seconds;
@@ -45,31 +44,33 @@ public class Trigger implements BooleanSupplier {
 	}
 
 	public Trigger risingEdge() {
-		return new Trigger(new BooleanSupplier() {
-			private Boolean previous = null;
+		return new Trigger(
+				new BooleanSupplier() {
+					private Boolean previous = null;
 
-			@Override
-			public boolean getAsBoolean() {
-				boolean current = Trigger.this.getAsBoolean();
-				boolean rising = previous != null && current && !previous;
-				previous = current;
-				return rising;
-			}
-		});
+					@Override
+					public boolean getAsBoolean() {
+						boolean current = Trigger.this.getAsBoolean();
+						boolean rising = previous != null && current && !previous;
+						previous = current;
+						return rising;
+					}
+				});
 	}
 
 	public Trigger fallingEdge() {
-		return new Trigger(new BooleanSupplier() {
-			private Boolean previous = null;
+		return new Trigger(
+				new BooleanSupplier() {
+					private Boolean previous = null;
 
-			@Override
-			public boolean getAsBoolean() {
-				boolean current = Trigger.this.getAsBoolean();
-				boolean falling = previous != null && !current && previous;
-				previous = current;
-				return falling;
-			}
-		});
+					@Override
+					public boolean getAsBoolean() {
+						boolean current = Trigger.this.getAsBoolean();
+						boolean falling = previous != null && !current && previous;
+						previous = current;
+						return falling;
+					}
+				});
 	}
 
 	public Trigger multiPress(int pressCount, Time duration) {
@@ -83,29 +84,29 @@ public class Trigger implements BooleanSupplier {
 
 		double durationSeconds = duration.in(Seconds);
 
-		return new Trigger(new BooleanSupplier() {
-			private final Deque<Double> timestamps = new ArrayDeque<>();
-			private boolean previous = false;
+		return new Trigger(
+				new BooleanSupplier() {
+					private final Deque<Double> timestamps = new ArrayDeque<>();
+					private boolean previous = false;
 
-			@Override
-			public boolean getAsBoolean() {
-				boolean current = Trigger.this.getAsBoolean();
+					@Override
+					public boolean getAsBoolean() {
+						boolean current = Trigger.this.getAsBoolean();
 
-				if (current && !previous) {
-					timestamps.addLast(Timer.getTimestamp());
-				}
+						if (current && !previous) {
+							timestamps.addLast(Timer.getTimestamp());
+						}
 
-				previous = current;
+						previous = current;
 
-				double now = Timer.getTimestamp();
+						double now = Timer.getTimestamp();
 
-				while (!timestamps.isEmpty()
-						&& now - timestamps.peekFirst() > durationSeconds) {
-					timestamps.removeFirst();
-				}
+						while (!timestamps.isEmpty() && now - timestamps.peekFirst() > durationSeconds) {
+							timestamps.removeFirst();
+						}
 
-				return timestamps.size() >= pressCount;
-			}
-		});
+						return timestamps.size() >= pressCount;
+					}
+				});
 	}
 }

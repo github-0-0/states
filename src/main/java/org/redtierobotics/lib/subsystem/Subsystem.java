@@ -1,7 +1,7 @@
 package org.redtierobotics.lib.subsystem;
 
 public interface Subsystem {
-	State<? extends Subsystem> getDefaultState();
+	String getKey();
 
 	void log();
 }
