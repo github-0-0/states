@@ -1,5 +1,7 @@
 package org.redtierobotics.lib.subsystem;
 
-public interface Superstate {
-    Substates getSubstates();
+public record Superstate(Substates substates) {
+    public Substates getSubstates() { 
+        return substates; 
+    }
 }

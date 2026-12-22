@@ -1,7 +1,6 @@
 package org.redtierobotics.lib.subsystem.statemachine;
-
+ 
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import org.redtierobotics.lib.Trigger;
@@ -9,31 +8,36 @@ import org.redtierobotics.lib.subsystem.State;
 import org.redtierobotics.lib.subsystem.Substates;
 import org.redtierobotics.lib.subsystem.Subsystem;
 import org.redtierobotics.lib.subsystem.Superstate;
-
-public class SmBuilderSuperstateStage<E extends Enum<E> & Superstate> {
-	private final Set<Subsystem> subsystems;
-	private final Map<E, Substates> superstates = new LinkedHashMap<>();
-	private final Map<E, Map<Trigger, E>> transitions = new LinkedHashMap<>();
-
-	SmBuilderSuperstateStage(Map<Subsystem, Set<State<?>>> registered, Class<E> superstate) {
-		subsystems = new LinkedHashSet<>(registered.keySet());
-
-		for (E constant : superstate.getEnumConstants()) {
-			Substates substates = constant.getSubstates();
-			substates.validateAgainst(registered);
-			superstates.put(constant, substates);
+ 
+public class SmBuilderSuperstateStage {
+	private final Map<Subsystem, Set<State<?>>> registered;
+	private final Map<Superstate, Substates> superstates = new LinkedHashMap<>();
+	private final Map<Superstate, Map<Trigger, Superstate>> transitions = new LinkedHashMap<>();
+ 
+	SmBuilderSuperstateStage(Map<Subsystem, Set<State<?>>> registered) {
+		this.registered = new LinkedHashMap<>(registered);
+	}
+ 
+	public SmBuilderSuperstateStage registerSuperstate(Superstate superstate) {
+		Substates substates = superstate.getSubstates();
+		substates.validateAgainst(registered);
+ 
+		if (superstates.putIfAbsent(superstate, substates) != null) {
+			throw new IllegalArgumentException("Superstate already registered: " + superstate);
 		}
+ 
+		return this;
 	}
-
-	private SmBuilderTransitionStage<E> build() {
-		return new SmBuilderTransitionStage<>(subsystems, superstates, transitions);
+ 
+	private SmBuilderTransitionStage build() {
+		return new SmBuilderTransitionStage(registered.keySet(), superstates, transitions);
 	}
-
-	public SmBuilderTransitionStage<E> registerTransition(E first, Trigger trigger, E next) {
+ 
+	public SmBuilderTransitionStage registerTransition(Superstate first, Trigger trigger, Superstate next) {
 		return build().registerTransition(first, trigger, next);
 	}
-
-	public StateMachine<E> setDefault(E def) {
+ 
+	public StateMachine setDefault(Superstate def) {
 		return build().setDefault(def);
 	}
 }

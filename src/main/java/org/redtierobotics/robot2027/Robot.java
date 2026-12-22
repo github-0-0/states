@@ -19,6 +19,7 @@ public class Robot extends TimedRobot {
 	private String autoSelected;
 	private final Selectable<String> chooser = new Selectable<>();
 	public static XboxController controller = new XboxController(0);
+	public static Superstructure ss = new Superstructure();
 
 	/**
 	 * This function is run when the robot is first started up and should be used for any
@@ -41,7 +42,7 @@ public class Robot extends TimedRobot {
 	 */
 	@Override
 	public void robotPeriodic() {
-		// sm.periodic();
+		ss.sm.periodic();
 	}
 
 	/**

@@ -1,75 +1,68 @@
 package org.redtierobotics.lib.subsystem;
- 
+
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
- 
+
 public final class Substates {
-	public record Entry<S extends Subsystem>(S subsystem, State<S> state) {
-		public Entry {
-			Objects.requireNonNull(subsystem, "subsystem");
-			Objects.requireNonNull(state, "state");
-		}
- 
-		private void onEnter() {
-			state.onEnter(subsystem);
-		}
- 
-		private void periodic() {
-			state.periodic(subsystem);
-		}
- 
-		private void onExit() {
-			state.onExit(subsystem);
-		}
+	private final Map<Subsystem, State<?>> states;
+
+	private Substates(Map<Subsystem, State<?>> states) {
+		this.states = states;
 	}
- 
-	private final Map<Subsystem, Entry<?>> entries;
- 
-	private Substates(Map<Subsystem, Entry<?>> entries) {
-		this.entries = entries;
-	}
- 
-	public static <S extends Subsystem> Entry<S> entry(S subsystem, State<S> state) {
-		return new Entry<>(subsystem, state);
-	}
- 
-	public static Substates of(Entry<?>... entries) {
-		Map<Subsystem, Entry<?>> bySubsystem = new LinkedHashMap<>();
- 
-		for (Entry<?> entry : entries) {
-			if (bySubsystem.putIfAbsent(entry.subsystem(), entry) != null) {
-				throw new IllegalArgumentException("Duplicate subsystem: " + entry.subsystem());
+
+	public static Substates of(State<?>... states) {
+		Map<Subsystem, State<?>> bySubsystem = new LinkedHashMap<>();
+
+		for (State<?> state : states) {
+			Subsystem subsystem = state.getSubsystem();
+
+			if (bySubsystem.putIfAbsent(subsystem, state) != null) {
+				throw new IllegalArgumentException("Duplicate subsystem: " + subsystem.getKey());
 			}
 		}
- 
+
 		return new Substates(bySubsystem);
 	}
- 
+
+	public Superstate getSuperstate() {
+		return new Superstate(this);
+	}
+
 	public void validateAgainst(Map<Subsystem, Set<State<?>>> registered) {
-		if (!entries.keySet().equals(registered.keySet())) {
+		if (!states.keySet().equals(registered.keySet())) {
 			throw new IllegalArgumentException("Superstate subsystem mismatch");
 		}
- 
-		for (Entry<?> entry : entries.values()) {
-			if (!registered.get(entry.subsystem()).contains(entry.state())) {
+
+		states.forEach((subsystem, state) -> {
+			if (!registered.get(subsystem).contains(state)) {
 				throw new IllegalArgumentException(
-						"Unregistered state for subsystem: " + entry.subsystem());
+						"Unregistered state for subsystem: " + subsystem.getKey());
 			}
-		}
+		});
 	}
- 
+
 	public void onEnter() {
-		entries.values().forEach(Entry::onEnter);
+		states.values().forEach(Substates::enter);
 	}
- 
+
 	public void periodic() {
-		entries.values().forEach(Entry::periodic);
+		states.values().forEach(Substates::run);
 	}
- 
+
 	public void onExit() {
-		entries.values().forEach(Entry::onExit);
+		states.values().forEach(Substates::exit);
+	}
+
+	private static <S extends Subsystem> void enter(State<S> state) {
+		state.onEnter(state.getSubsystem());
+	}
+
+	private static <S extends Subsystem> void run(State<S> state) {
+		state.periodic(state.getSubsystem());
+	}
+
+	private static <S extends Subsystem> void exit(State<S> state) {
+		state.onExit(state.getSubsystem());
 	}
 }
- 
