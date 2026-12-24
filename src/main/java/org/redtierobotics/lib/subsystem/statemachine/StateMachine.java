@@ -5,11 +5,13 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import org.redtierobotics.lib.Trigger;
-import org.redtierobotics.lib.subsystem.Substates;
 import org.redtierobotics.lib.subsystem.Subsystem;
-import org.redtierobotics.lib.subsystem.Superstate;
+
+import dev.doglog.DogLog;
 
 public class StateMachine {
+	private final String key;
+
 	private final Set<Subsystem> subsystems;
 
 	private final Map<Superstate, Substates> superstates;
@@ -21,7 +23,9 @@ public class StateMachine {
 			Set<Subsystem> subsystems,
 			Map<Superstate, Substates> superstates,
 			Map<Superstate, Map<Trigger, Superstate>> transitions,
-			Superstate def) {
+			Superstate def,
+			String key) {
+		this.key = key;
 		this.subsystems = subsystems;
 		this.superstates = superstates;
 
@@ -56,6 +60,12 @@ public class StateMachine {
 
 	public void periodic() {
 		runPeriodic(state);
+
+		DogLog.log(key + "/Superstate", state.name());
+
+		for (Entry<Subsystem, State<?>> substate: state.getSubstates().getStates().entrySet()) {
+			DogLog.log(substate.getKey().getKey() + "/State", substate.getValue().getName());
+		}
 
 		Map<Trigger, Superstate> outgoing = transitions.get(state);
 

@@ -4,14 +4,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import org.redtierobotics.lib.subsystem.State;
+
 import org.redtierobotics.lib.subsystem.Subsystem;
-import org.redtierobotics.lib.subsystem.Superstate;
 
 public class SmBuilderSubstateStage {
+    private String key;
 	private final Map<Subsystem, Set<State<?>>> substates = new LinkedHashMap<>();
-
-	SmBuilderSubstateStage() {}
+    
+	SmBuilderSubstateStage(String key) {
+        this.key = key;
+    }
 
 	public <S extends Subsystem> SmBuilderSubstateStage registerSubsystem(
 			S subsystem, Set<? extends State<S>> substates) {
@@ -40,6 +42,6 @@ public class SmBuilderSubstateStage {
 
 	public SmBuilderSuperstateStage registerSuperstate(
 			Superstate superstate) {
-		return new SmBuilderSuperstateStage(substates).registerSuperstate(superstate);
+		return new SmBuilderSuperstateStage(substates, key).registerSuperstate(superstate);
 	}
 }

@@ -1,8 +1,10 @@
-package org.redtierobotics.lib.subsystem;
+package org.redtierobotics.lib.subsystem.statemachine;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+
+import org.redtierobotics.lib.subsystem.Subsystem;
 
 public final class Substates {
 	private final Map<Subsystem, State<?>> states;
@@ -25,8 +27,8 @@ public final class Substates {
 		return new Substates(bySubsystem);
 	}
 
-	public Superstate getSuperstate() {
-		return new Superstate(this);
+	public Superstate getSuperstate(String name) {
+		return new Superstate(this, name);
 	}
 
 	public void validateAgainst(Map<Subsystem, Set<State<?>>> registered) {
@@ -52,6 +54,10 @@ public final class Substates {
 
 	public void onExit() {
 		states.values().forEach(Substates::exit);
+	}
+
+	public Map<Subsystem, State<?>> getStates() {
+		return states;
 	}
 
 	private static <S extends Subsystem> void enter(State<S> state) {

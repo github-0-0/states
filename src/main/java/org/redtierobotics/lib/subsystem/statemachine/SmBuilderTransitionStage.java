@@ -5,19 +5,21 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.redtierobotics.lib.Trigger;
-import org.redtierobotics.lib.subsystem.Substates;
 import org.redtierobotics.lib.subsystem.Subsystem;
-import org.redtierobotics.lib.subsystem.Superstate;
 
 public class SmBuilderTransitionStage {
+    private String key;
 	private final Set<Subsystem> subsystems;
 	private final Map<Superstate, Substates> superstates;
 	private final Map<Superstate, Map<Trigger, Superstate>> transitions;
-
+    
 	SmBuilderTransitionStage(
-			Set<Subsystem> subsystems,
-			Map<Superstate, Substates> superstates,
-			Map<Superstate, Map<Trigger, Superstate>> transitions) {
+        Set<Subsystem> subsystems,
+        Map<Superstate, Substates> superstates,
+        Map<Superstate, Map<Trigger, Superstate>> transitions,
+        String key
+    ) {
+        this.key = key;
 		this.subsystems = subsystems;
 		this.superstates = superstates;
 		this.transitions = transitions;
@@ -40,7 +42,7 @@ public class SmBuilderTransitionStage {
 
 	public StateMachine setDefault(Superstate def) {
 		requireRegistered(def);
-		return new StateMachine(subsystems, superstates, transitions, def);
+		return new StateMachine(subsystems, superstates, transitions, def, key);
 	}
 
 	// Also rejects null, which is never registered

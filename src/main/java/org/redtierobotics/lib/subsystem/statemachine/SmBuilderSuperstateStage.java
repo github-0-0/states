@@ -4,17 +4,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.redtierobotics.lib.Trigger;
-import org.redtierobotics.lib.subsystem.State;
-import org.redtierobotics.lib.subsystem.Substates;
 import org.redtierobotics.lib.subsystem.Subsystem;
-import org.redtierobotics.lib.subsystem.Superstate;
  
 public class SmBuilderSuperstateStage {
+    private String key;
 	private final Map<Subsystem, Set<State<?>>> registered;
 	private final Map<Superstate, Substates> superstates = new LinkedHashMap<>();
 	private final Map<Superstate, Map<Trigger, Superstate>> transitions = new LinkedHashMap<>();
- 
-	SmBuilderSuperstateStage(Map<Subsystem, Set<State<?>>> registered) {
+    
+	SmBuilderSuperstateStage(Map<Subsystem, Set<State<?>>> registered, String key) {
+        this.key = key;
 		this.registered = new LinkedHashMap<>(registered);
 	}
  
@@ -30,7 +29,7 @@ public class SmBuilderSuperstateStage {
 	}
  
 	private SmBuilderTransitionStage build() {
-		return new SmBuilderTransitionStage(registered.keySet(), superstates, transitions);
+		return new SmBuilderTransitionStage(registered.keySet(), superstates, transitions, key);
 	}
  
 	public SmBuilderTransitionStage registerTransition(Superstate first, Trigger trigger, Superstate next) {

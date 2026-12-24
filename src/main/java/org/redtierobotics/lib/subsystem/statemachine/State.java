@@ -1,7 +1,11 @@
-package org.redtierobotics.lib.subsystem;
+package org.redtierobotics.lib.subsystem.statemachine;
+
+import org.redtierobotics.lib.subsystem.Subsystem;
 
 public interface State<S extends Subsystem> {
 	S getSubsystem();
+
+	String getName();
 
 	default void onEnter(S subsystem) {}
 

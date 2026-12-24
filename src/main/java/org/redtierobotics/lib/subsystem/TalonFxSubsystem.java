@@ -2,10 +2,11 @@ package org.redtierobotics.lib.subsystem;
 
 import org.redtierobotics.lib.io.IMotor;
 import org.redtierobotics.lib.io.IMotor.ControlMode;
+import org.redtierobotics.lib.subsystem.statemachine.State;
 import org.wpilib.units.Measure;
 
 public class TalonFxSubsystem implements Subsystem {
-	public record ControlModeState(TalonFxSubsystem subsystem, ControlMode mode, Measure<?> value)
+	public record ControlModeState(TalonFxSubsystem subsystem, ControlMode mode, Measure<?> value, String name)
 			implements State<TalonFxSubsystem> {
 		@Override
 		public TalonFxSubsystem getSubsystem() {
@@ -15,6 +16,11 @@ public class TalonFxSubsystem implements Subsystem {
 		@Override
 		public void onEnter(TalonFxSubsystem subsystem) {
 			subsystem.motor.setControl(mode, value);
+		}
+
+		@Override
+		public String getName() {
+			return name;
 		}
 	}
 
@@ -26,8 +32,8 @@ public class TalonFxSubsystem implements Subsystem {
 		this.motor = motor;
 	}
 
-	public State<TalonFxSubsystem> getControlModeState(ControlMode mode, Measure<?> value) {
-		return new ControlModeState(this, mode, value);
+	public State<TalonFxSubsystem> getControlModeState(ControlMode mode, Measure<?> value, String name) {
+		return new ControlModeState(this, mode, value, name);
 	}
 
 	@Override
