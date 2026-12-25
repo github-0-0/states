@@ -7,16 +7,16 @@ import java.util.Set;
 import org.redtierobotics.lib.subsystem.Subsystem;
 
 public final class Substates {
-	private final Map<Subsystem, State<?>> states;
+	private final Map<Subsystem, State> states;
 
-	private Substates(Map<Subsystem, State<?>> states) {
+	private Substates(Map<Subsystem, State> states) {
 		this.states = states;
 	}
 
-	public static Substates of(State<?>... states) {
-		Map<Subsystem, State<?>> bySubsystem = new LinkedHashMap<>();
+	public static Substates of(State... states) {
+		Map<Subsystem, State> bySubsystem = new LinkedHashMap<>();
 
-		for (State<?> state : states) {
+		for (State state : states) {
 			Subsystem subsystem = state.getSubsystem();
 
 			if (bySubsystem.putIfAbsent(subsystem, state) != null) {
@@ -27,11 +27,7 @@ public final class Substates {
 		return new Substates(bySubsystem);
 	}
 
-	public Superstate getSuperstate(String name) {
-		return new Superstate(this, name);
-	}
-
-	public void validateAgainst(Map<Subsystem, Set<State<?>>> registered) {
+	public void validateAgainst(Map<Subsystem, Set<State>> registered) {
 		if (!states.keySet().equals(registered.keySet())) {
 			throw new IllegalArgumentException("Superstate subsystem mismatch");
 		}
@@ -56,19 +52,19 @@ public final class Substates {
 		states.values().forEach(Substates::exit);
 	}
 
-	public Map<Subsystem, State<?>> getStates() {
+	public Map<Subsystem, State> getStates() {
 		return states;
 	}
 
-	private static <S extends Subsystem> void enter(State<S> state) {
+	private static void enter(State state) {
 		state.onEnter(state.getSubsystem());
 	}
 
-	private static <S extends Subsystem> void run(State<S> state) {
+	private static void run(State state) {
 		state.periodic(state.getSubsystem());
 	}
 
-	private static <S extends Subsystem> void exit(State<S> state) {
+	private static void exit(State state) {
 		state.onExit(state.getSubsystem());
 	}
 }

@@ -1,7 +1,29 @@
 package org.redtierobotics.lib.subsystem.statemachine;
 
-public record Superstate(Substates substates, String name) {
+import org.redtierobotics.lib.subsystem.Subsystem;
+
+public class Superstate implements State {
+    private Substates substates;
+    private StateMachine stateMachine;
+    private String name; 
+
+    public Superstate(Substates substates, StateMachine stateMachine, String name) {
+        this.substates = substates;
+        this.stateMachine = stateMachine;
+        this.name = name;
+    }
+
     public Substates getSubstates() { 
         return substates; 
+    }
+
+    @Override
+    public Subsystem getSubsystem() {
+        return stateMachine;
+    }
+
+    @Override
+    public String getName() {
+        return name;
     }
 }

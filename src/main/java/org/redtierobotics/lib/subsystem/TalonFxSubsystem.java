@@ -7,15 +7,15 @@ import org.wpilib.units.Measure;
 
 public class TalonFxSubsystem implements Subsystem {
 	public record ControlModeState(TalonFxSubsystem subsystem, ControlMode mode, Measure<?> value, String name)
-			implements State<TalonFxSubsystem> {
+			implements State {
 		@Override
 		public TalonFxSubsystem getSubsystem() {
 			return subsystem;
 		}
 
 		@Override
-		public void onEnter(TalonFxSubsystem subsystem) {
-			subsystem.motor.setControl(mode, value);
+		public void onEnter(Subsystem subsystem) {
+			((TalonFxSubsystem) subsystem).motor.setControl(mode, value);
 		}
 
 		@Override
@@ -32,7 +32,7 @@ public class TalonFxSubsystem implements Subsystem {
 		this.motor = motor;
 	}
 
-	public State<TalonFxSubsystem> getControlModeState(ControlMode mode, Measure<?> value, String name) {
+	public State getControlModeState(ControlMode mode, Measure<?> value, String name) {
 		return new ControlModeState(this, mode, value, name);
 	}
 
