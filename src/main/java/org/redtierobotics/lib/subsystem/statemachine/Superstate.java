@@ -30,6 +30,6 @@ public class Superstate implements State {
     /** Entered as a substate of a parent machine: becomes the goal of its own machine. */
     @Override
     public void onEnter(Subsystem subsystem) {
-        stateMachine.setTarget(this);
+        stateMachine.enterAsSubstate(this);
     }
 }

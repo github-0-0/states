@@ -31,6 +31,8 @@ public class Robot extends TimedRobot {
 
 		DogLog.log("test", "test");
 		DogLog.time("Time");
+
+		ss.sm.start();
 	}
 
 	/**
@@ -42,8 +44,8 @@ public class Robot extends TimedRobot {
 	 */
 	@Override
 	public void robotPeriodic() {
-		ss.sm.periodic();
-		ss.sm.log();
+		ss.periodic();
+		ss.log();
 	}
 
 	/**
@@ -73,7 +75,9 @@ public class Robot extends TimedRobot {
 
 	/** This function is called periodically during operator control. */
 	@Override
-	public void teleopPeriodic() {}
+	public void teleopPeriodic() {
+		ss.teleopControls();
+	}
 
 	/** This function is called once when the robot is disabled. */
 	@Override

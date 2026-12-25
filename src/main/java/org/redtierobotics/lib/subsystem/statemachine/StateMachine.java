@@ -26,7 +26,8 @@ public class StateMachine implements Subsystem {
 	private final Map<Superstate, Map<Superstate, SmTrigger>> transitions = new LinkedHashMap<>(); 
 	private final Set<SmDecision> decisions = new HashSet<>();
 
-	private Superstate state;
+	private Superstate defaultState;
+	private Superstate state; // null until the machine is started
 	private Superstate targetState;
 
 	public StateMachine(String key) {
@@ -69,16 +70,35 @@ public class StateMachine implements Subsystem {
 		return superstate;
 	}
 
-	/** Sets the starting state and enters it. This is not a goal: use {@link #setTarget} for that. */
+	/**
+	 * Sets the state that {@link #start} enters. This is not a goal: use {@link #setTarget} for that.
+	 */
 	public StateMachine setDefault(Superstate def) {
 		requireRegistered(def);
-		if (state != null) {
-			throw new IllegalStateException("Default state already set");
-		}
-		state = def;
-		openDecisions();
-		runEnter(state);
+		defaultState = def;
 		return this;
+	}
+
+	/**
+	 * Enters the default state. Until this is called, the machine does nothing. Call it when the mode
+	 * that uses this machine begins; calling it again restarts the machine but keeps its target.
+	 *
+	 * <p>Nested machines are started by the machine above them, unless they are already running.
+	 */
+	public void start() {
+		if (defaultState == null) {
+			DogLog.logFault(key + " was started without a default state");
+			return;
+		}
+		transitionTo(defaultState);
+	}
+
+	/** Makes a superstate of this nested machine its goal, and starts the machine if necessary. */
+	void enterAsSubstate(Superstate target) {
+		setTarget(target);
+		if (state == null) {
+			start();
+		}
 	}
 
 	public void setTarget(Superstate target) {
@@ -113,6 +133,16 @@ public class StateMachine implements Subsystem {
 		return key;
 	}
 
+	/** The current state, or null if the machine has not been started. */
+	public Superstate getState() {
+		return state;
+	}
+
+	/** The current goal, or null if there is none. */
+	public Superstate getTarget() {
+		return targetState;
+	}
+
 	private void runEnter(Superstate state) {
 		state.getSubstates().onEnter();
 	}
@@ -126,7 +156,9 @@ public class StateMachine implements Subsystem {
 	}
 
 	private void transitionTo(Superstate next) {
-		runExit(state);
+		if (state != null) {
+			runExit(state);
+		}
 
 		state = next;
 		openDecisions();
@@ -134,7 +166,10 @@ public class StateMachine implements Subsystem {
 		runEnter(state);
 	}
 
-	/** Opens the decisions on the shortest path to the target, and closes all others. */
+	/**
+	 * Opens the decisions on the next transition of the shortest path to the target, and closes all
+	 * others. Later ones stay closed, since the current state may have another transition that uses them.
+	 */
 	private void openDecisions() {
 		for (SmDecision decision : decisions) {
 			decision.override(false);
@@ -168,17 +203,26 @@ public class StateMachine implements Subsystem {
 			return; // the target can't be reached from here
 		}
 
-		while (current != state) {
-			Superstate previous = parent.get(current);
-			for (SmDecision decision : transitions.get(previous).get(current).getDecisions()) {
-				decision.override(true);
-			}
-			current = previous;
+		if (current == state) {
+			return; // already there
+		}
+
+		// Walk back to the first step out of the current state
+		while (parent.get(current) != state) {
+			current = parent.get(current);
+		}
+
+		for (SmDecision decision : transitions.get(state).get(current).getDecisions()) {
+			decision.override(true);
 		}
 	}
 
 	@Override
 	public void periodic() {
+		if (state == null) {
+			return;
+		}
+
 		runPeriodic(state);
 
 		Map<Superstate, SmTrigger> outgoing = transitions.get(state);
@@ -199,6 +243,10 @@ public class StateMachine implements Subsystem {
 
 	@Override
 	public void log() {
+		if (state == null) {
+			return;
+		}
+
 		DogLog.log(key + "/Superstate", state.getName());
 
 		for (Entry<Subsystem, State> substate: state.getSubstates().getStates().entrySet()) {

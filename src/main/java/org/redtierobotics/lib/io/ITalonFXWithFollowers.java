@@ -42,6 +42,9 @@ public class ITalonFXWithFollowers extends ITalonFX {
 	protected StatusSignal<Current>[] torqueCurrentSignals;
 	protected StatusSignal<Temperature>[] temperatureSignals;
 
+	// The refresh thread is started by the super constructor, before the signals above exist
+	private volatile boolean signalsReady;
+
 	@SuppressWarnings("unchecked")
 	public ITalonFXWithFollowers(TalonFX talonFx, String key, TalonFXFollower... followers) {
 		super(talonFx, key);
@@ -90,6 +93,7 @@ public class ITalonFXWithFollowers extends ITalonFX {
 			torqueCurrentSignals[i] = motors[i].getTorqueCurrent();
 			temperatureSignals[i] = motors[i].getDeviceTemp();
 		}
+		signalsReady = true;
 
 		positionKeys = new String[motors.length];
 		velocityKeys = new String[motors.length];
@@ -141,6 +145,10 @@ public class ITalonFXWithFollowers extends ITalonFX {
 
 	@Override
 	public void refresh() {
+		if (!signalsReady) {
+			return;
+		}
+
 		for (int i = 0; i < positionSignals.length; i++) {
 			BaseStatusSignal.refreshAll(
 					positionSignals[i],
