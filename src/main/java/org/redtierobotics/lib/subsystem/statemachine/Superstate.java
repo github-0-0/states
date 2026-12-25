@@ -26,4 +26,10 @@ public class Superstate implements State {
     public String getName() {
         return name;
     }
+
+    /** Entered as a substate of a parent machine: becomes the goal of its own machine. */
+    @Override
+    public void onEnter(Subsystem subsystem) {
+        stateMachine.setTarget(this);
+    }
 }

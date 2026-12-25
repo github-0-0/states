@@ -1,31 +1,30 @@
 package org.redtierobotics.lib.subsystem.statemachine;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
-import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.Set;
 
-import org.redtierobotics.lib.subsystem.Decision;
 import org.redtierobotics.lib.subsystem.Subsystem;
-import org.redtierobotics.lib.subsystem.Trigger;
 
 import dev.doglog.DogLog;
 
 public class StateMachine implements Subsystem {
 	private final String key;
 
-	private final Set<Subsystem> subsystems = new HashSet<>();
-	private final Map<Subsystem, Set<State>> substates = new HashMap<>();
+	private final Map<Subsystem, Set<State>> substates = new LinkedHashMap<>();
 
 	private final Map<String, Superstate> superstates = new HashMap<>();
-	private final Map<Superstate, Map<Superstate, Trigger>> transitions = new LinkedHashMap<>(); 
-	private final Set<Decision> decisions = new HashSet<>();
+	private final Map<Superstate, Map<Superstate, SmTrigger>> transitions = new LinkedHashMap<>(); 
+	private final Set<SmDecision> decisions = new HashSet<>();
 
 	private Superstate state;
 	private Superstate targetState;
@@ -70,10 +69,15 @@ public class StateMachine implements Subsystem {
 		return superstate;
 	}
 
+	/** Sets the starting state and enters it. This is not a goal: use {@link #setTarget} for that. */
 	public StateMachine setDefault(Superstate def) {
 		requireRegistered(def);
+		if (state != null) {
+			throw new IllegalStateException("Default state already set");
+		}
 		state = def;
-		targetState = def;
+		openDecisions();
+		runEnter(state);
 		return this;
 	}
 
@@ -83,20 +87,18 @@ public class StateMachine implements Subsystem {
 		openDecisions();
 	}
  
-	public StateMachine registerTransition(Superstate first, Trigger trigger, Superstate next) {
+	public StateMachine registerTransition(Superstate first, SmTrigger trigger, Superstate next) {
 		requireRegistered(first);
 		Objects.requireNonNull(trigger, "trigger");
-		if (trigger instanceof Decision) {
-			decisions.add((Decision) trigger);
-		}
 		requireRegistered(next);
 
-		Map<Superstate, Trigger> outgoing = transitions.computeIfAbsent(first, k -> new LinkedHashMap<>());
+		Map<Superstate, SmTrigger> outgoing = transitions.computeIfAbsent(first, k -> new LinkedHashMap<>());
 
 		if (outgoing.putIfAbsent(next, trigger) != null) {
 			throw new IllegalArgumentException(
 					"Transition already registered for this state and trigger");
 		}
+		decisions.addAll(trigger.getDecisions());
 
 		return this;
 	} 
@@ -132,37 +134,46 @@ public class StateMachine implements Subsystem {
 		runEnter(state);
 	}
 
+	/** Opens the decisions on the shortest path to the target, and closes all others. */
 	private void openDecisions() {
-		for (Decision decision : decisions) {
+		for (SmDecision decision : decisions) {
 			decision.override(false);
+		}
+
+		if (state == null || targetState == null) {
+			return;
 		}
 
 		Queue<Superstate> open = new ArrayDeque<>();
 		Set<Superstate> visited = new HashSet<>();
 		Map<Superstate, Superstate> parent = new HashMap<>();
 		open.add(state);
+		visited.add(state);
 
 		Superstate current;
 		while ((current = open.poll()) != targetState && current != null) {
-			Map<Superstate, Trigger> options = transitions.get(current);
-			for (Superstate option : options.keySet()) {
-				if (!visited.contains(option)) {
+			List<Superstate> options =
+					new ArrayList<>(transitions.getOrDefault(current, Map.of()).keySet());
+			options.sort(Comparator.comparing(Superstate::getName));
+
+			for (Superstate option : options) {
+				if (visited.add(option)) {
 					open.add(option);
 					parent.put(option, current);
 				}
 			}
 		}
 
-		if (current == targetState) {
-			Superstate backtrack = current;
-			Superstate backtrack2;
-			while ((backtrack2 = parent.get(backtrack)) != targetState) {
-				Trigger trigger = transitions.get(backtrack2).get(backtrack);
-				if (trigger instanceof Decision) {
-					((Decision) trigger).override(true);
-				}
-				backtrack = backtrack2;
+		if (current == null) {
+			return; // the target can't be reached from here
+		}
+
+		while (current != state) {
+			Superstate previous = parent.get(current);
+			for (SmDecision decision : transitions.get(previous).get(current).getDecisions()) {
+				decision.override(true);
 			}
+			current = previous;
 		}
 	}
 
@@ -170,15 +181,19 @@ public class StateMachine implements Subsystem {
 	public void periodic() {
 		runPeriodic(state);
 
-		Map<Superstate, Trigger> outgoing = transitions.get(state);
+		Map<Superstate, SmTrigger> outgoing = transitions.get(state);
 
 		if (outgoing != null) {
-			for (Entry<Superstate, Trigger> transition : outgoing.entrySet()) {
+			for (Entry<Superstate, SmTrigger> transition : outgoing.entrySet()) {
 				if (transition.getValue().getAsBoolean()) {
 					transitionTo(transition.getKey());
 					break;
 				}
 			}
+		}
+
+		for (Subsystem subsystem : substates.keySet()) {
+			subsystem.periodic();
 		}
 	}
 
@@ -190,7 +205,7 @@ public class StateMachine implements Subsystem {
 			DogLog.log(substate.getKey().getKey() + "/State", substate.getValue().getName());
 		}
 
-		for (Subsystem subsystem : subsystems) {
+		for (Subsystem subsystem : substates.keySet()) {
 			subsystem.log();
 		}
 	}
