@@ -27,12 +27,13 @@ public final class Substates {
 		return new Substates(bySubsystem);
 	}
 
+	/** Checks that every subsystem and state is registered. Subsystems may be left out. */
 	public void validateAgainst(Map<Subsystem, Set<State>> registered) {
-		if (!states.keySet().equals(registered.keySet())) {
-			throw new IllegalArgumentException("Superstate subsystem mismatch");
-		}
-
 		states.forEach((subsystem, state) -> {
+			if (!registered.containsKey(subsystem)) {
+				throw new IllegalArgumentException("Unregistered subsystem: " + subsystem.getKey());
+			}
+
 			if (!registered.get(subsystem).contains(state)) {
 				throw new IllegalArgumentException(
 						"Unregistered state for subsystem: " + subsystem.getKey());
@@ -40,31 +41,7 @@ public final class Substates {
 		});
 	}
 
-	public void onEnter() {
-		states.values().forEach(Substates::enter);
-	}
-
-	public void periodic() {
-		states.values().forEach(Substates::run);
-	}
-
-	public void onExit() {
-		states.values().forEach(Substates::exit);
-	}
-
 	public Map<Subsystem, State> getStates() {
 		return states;
-	}
-
-	private static void enter(State state) {
-		state.onEnter(state.getSubsystem());
-	}
-
-	private static void run(State state) {
-		state.periodic(state.getSubsystem());
-	}
-
-	private static void exit(State state) {
-		state.onExit(state.getSubsystem());
 	}
 }

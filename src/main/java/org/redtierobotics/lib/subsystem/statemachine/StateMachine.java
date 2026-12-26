@@ -26,6 +26,9 @@ public class StateMachine implements Subsystem {
 	private final Map<Superstate, Map<Superstate, SmTrigger>> transitions = new LinkedHashMap<>(); 
 	private final Set<SmDecision> decisions = new HashSet<>();
 
+	// The substate each subsystem is in. Superstates that leave a subsystem out don't change it.
+	private final Map<Subsystem, State> activeSubstates = new LinkedHashMap<>();
+
 	private Superstate defaultState;
 	private Superstate state; // null until the machine is started
 	private Superstate targetState;
@@ -37,6 +40,10 @@ public class StateMachine implements Subsystem {
 	public StateMachine registerSubsystem(
 			Subsystem subsystem, Set<? extends State> substates) {
 		Objects.requireNonNull(subsystem, "subsystem");
+
+		if (defaultState != null) {
+			throw new IllegalStateException("Register all subsystems before setting the default state");
+		}
 
 		// copyOf rejects a null set and null elements
 		Set<State> states = Set.copyOf(substates);
@@ -59,6 +66,10 @@ public class StateMachine implements Subsystem {
 		return this;
 	}
 	
+	/**
+	 * Creates a superstate. A subsystem that is left out stays in the substate it was in, without
+	 * exiting or entering it again.
+	 */
 	public Superstate createSuperstate(Substates substates, String key) {
 		Superstate superstate = new Superstate(substates, this, key);
 		substates.validateAgainst(this.substates);
@@ -72,9 +83,18 @@ public class StateMachine implements Subsystem {
 
 	/**
 	 * Sets the state that {@link #start} enters. This is not a goal: use {@link #setTarget} for that.
+	 * It must set every subsystem, because there is no earlier substate to keep.
 	 */
 	public StateMachine setDefault(Superstate def) {
 		requireRegistered(def);
+
+		for (Subsystem subsystem : substates.keySet()) {
+			if (!def.getSubstates().getStates().containsKey(subsystem)) {
+				throw new IllegalArgumentException(
+						"Default state " + def.getName() + " does not set " + subsystem.getKey());
+			}
+		}
+
 		defaultState = def;
 		return this;
 	}
@@ -143,27 +163,25 @@ public class StateMachine implements Subsystem {
 		return targetState;
 	}
 
-	private void runEnter(Superstate state) {
-		state.getSubstates().onEnter();
-	}
-
-	private void runPeriodic(Superstate state) {
-		state.getSubstates().periodic();
-	}
-
-	private void runExit(Superstate state) {
-		state.getSubstates().onExit();
-	}
-
 	private void transitionTo(Superstate next) {
-		if (state != null) {
-			runExit(state);
+		Map<Subsystem, State> entering = next.getSubstates().getStates();
+
+		for (Subsystem subsystem : entering.keySet()) {
+			State previous = activeSubstates.get(subsystem);
+			if (previous != null) {
+				previous.onExit(subsystem);
+			}
 		}
 
 		state = next;
+		activeSubstates.putAll(entering);
 		openDecisions();
 
-		runEnter(state);
+		entering.forEach((subsystem, substate) -> substate.onEnter(subsystem));
+
+		for (SmTrigger trigger : transitions.getOrDefault(state, Map.of()).values()) {
+			trigger.reset();
+		}
 	}
 
 	/**
@@ -223,7 +241,7 @@ public class StateMachine implements Subsystem {
 			return;
 		}
 
-		runPeriodic(state);
+		activeSubstates.forEach((subsystem, substate) -> substate.periodic(subsystem));
 
 		Map<Superstate, SmTrigger> outgoing = transitions.get(state);
 
@@ -249,7 +267,7 @@ public class StateMachine implements Subsystem {
 
 		DogLog.log(key + "/Superstate", state.getName());
 
-		for (Entry<Subsystem, State> substate: state.getSubstates().getStates().entrySet()) {
+		for (Entry<Subsystem, State> substate: activeSubstates.entrySet()) {
 			DogLog.log(substate.getKey().getKey() + "/State", substate.getValue().getName());
 		}
 

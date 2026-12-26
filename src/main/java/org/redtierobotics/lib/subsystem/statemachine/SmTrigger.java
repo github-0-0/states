@@ -7,21 +7,53 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import org.wpilib.math.filter.Debouncer;
+import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Time;
 
 public class SmTrigger implements BooleanSupplier {
 	private final BooleanSupplier condition;
 	private final String name;
 	private final Set<SmDecision> decisions;
+	private final Runnable onReset;
 
 	public SmTrigger(BooleanSupplier condition, String name) {
-		this(condition, name, Set.of());
+		this(condition, name, Set.of(), () -> {});
 	}
 
-	private SmTrigger(BooleanSupplier condition, String name, Set<SmDecision> decisions) {
+	private SmTrigger(
+			BooleanSupplier condition, String name, Set<SmDecision> decisions, Runnable onReset) {
 		this.condition = Objects.requireNonNull(condition);
 		this.name = name;
 		this.decisions = decisions;
+		this.onReset = onReset;
+	}
+
+	/** Fires once the state it leads out of has been active for this long. */
+	public static SmTrigger timer(Time duration) {
+		return timer(duration, "After " + duration.toShortString());
+	}
+
+	/** Fires once the state it leads out of has been active for this long. */
+	public static SmTrigger timer(Time duration, String key) {
+		Timer timer = new Timer(); // doesn't run until the first reset
+		return new SmTrigger(
+				() -> timer.isRunning() && timer.hasElapsed(duration), key, Set.of(), timer::restart);
+	}
+
+	/**
+	 * Forgets everything this trigger remembers from earlier readings. The state machine calls this on
+	 * all triggers that lead out of a state when it enters that state. Combined triggers also reset the
+	 * triggers they were made from. A plain trigger remembers nothing, so this does nothing.
+	 */
+	public void reset() {
+		onReset.run();
+	}
+
+	private void resetWith(BooleanSupplier other) {
+		reset();
+		if (other instanceof SmTrigger) {
+			((SmTrigger) other).reset();
+		}
 	}
 
 	/**
@@ -74,16 +106,26 @@ public class SmTrigger implements BooleanSupplier {
 		return fallingEdge(name + " falling");
 	}
 
+	// These use & and | rather than && and ||, so that both sides are always read. A debounce or edge
+	// on the second side would otherwise miss readings.
 	public SmTrigger and(BooleanSupplier other, String key) {
-		return new SmTrigger(() -> getAsBoolean() && other.getAsBoolean(), key, decisionsWith(other));
+		return new SmTrigger(
+				() -> getAsBoolean() & other.getAsBoolean(),
+				key,
+				decisionsWith(other),
+				() -> resetWith(other));
 	}
 
 	public SmTrigger or(BooleanSupplier other, String key) {
-		return new SmTrigger(() -> getAsBoolean() || other.getAsBoolean(), key, decisionsWith(other));
+		return new SmTrigger(
+				() -> getAsBoolean() | other.getAsBoolean(),
+				key,
+				decisionsWith(other),
+				() -> resetWith(other));
 	}
 
 	public SmTrigger not(String key) {
-		return new SmTrigger(() -> !getAsBoolean(), key);
+		return new SmTrigger(() -> !getAsBoolean(), key, Set.of(), this::reset);
 	}
 
 	public SmTrigger debounce(Time duration, String key) {
@@ -91,12 +133,34 @@ public class SmTrigger implements BooleanSupplier {
 	}
 
 	public SmTrigger debounce(Time duration, Debouncer.DebounceType type, String key) {
-		var debouncer = new Debouncer(duration.in(Seconds), type);
-		return new SmTrigger(() -> debouncer.calculate(getAsBoolean()), key, getDecisions());
+		var debounced =
+				new BooleanSupplier() {
+					// Created at the first true reading: until then the result is false for every type, and
+					// the time before that reading must not count
+					private Debouncer debouncer = null;
+
+					@Override
+					public boolean getAsBoolean() {
+						boolean current = SmTrigger.this.getAsBoolean();
+						if (debouncer == null) {
+							if (!current) {
+								return false;
+							}
+							debouncer = new Debouncer(duration.in(Seconds), type);
+						}
+						return debouncer.calculate(current);
+					}
+
+					void reset() {
+						debouncer = null;
+						SmTrigger.this.reset();
+					}
+				};
+		return new SmTrigger(debounced, key, getDecisions(), debounced::reset);
 	}
 
 	public SmTrigger risingEdge(String key) {
-		return new SmTrigger(
+		var edge =
 				new BooleanSupplier() {
 					private Boolean previous = null;
 
@@ -107,11 +171,17 @@ public class SmTrigger implements BooleanSupplier {
 						previous = current;
 						return rising;
 					}
-				}, key, getDecisions());
+
+					void reset() {
+						previous = null;
+						SmTrigger.this.reset();
+					}
+				};
+		return new SmTrigger(edge, key, getDecisions(), edge::reset);
 	}
 
 	public SmTrigger fallingEdge(String key) {
-		return new SmTrigger(
+		var edge =
 				new BooleanSupplier() {
 					private Boolean previous = null;
 
@@ -122,6 +192,12 @@ public class SmTrigger implements BooleanSupplier {
 						previous = current;
 						return falling;
 					}
-				}, key);
+
+					void reset() {
+						previous = null;
+						SmTrigger.this.reset();
+					}
+				};
+		return new SmTrigger(edge, key, Set.of(), edge::reset);
 	}
 }
