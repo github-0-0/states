@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -110,19 +111,58 @@ public class StateMachine implements Subsystem {
 			DogLog.logFault(key + " was started without a default state");
 			return;
 		}
-		transitionTo(defaultState);
+		transitionTo(defaultState, true);
 	}
 
-	/** Makes a superstate of this nested machine its goal, and starts the machine if necessary. */
-	void enterAsSubstate(Superstate target) {
+	/**
+	 * Makes a superstate of this nested machine its goal, and starts the machine if necessary.
+	 *
+	 * @param parentStarting whether the machine above is entering its default state in {@link
+	 *     #start}. It then can't know where this machine was left, so if this machine is already
+	 *     running and has no path to the target, it keeps its state and has no goal until the machine
+	 *     above moves on.
+	 */
+	void enterAsSubstate(Superstate target, boolean parentStarting) {
+		if (parentStarting && state != null && !canReach(target)) {
+			targetState = null;
+			openDecisions();
+			return;
+		}
+
 		setTarget(target);
 		if (state == null) {
 			start();
 		}
 	}
 
-	public void setTarget(Superstate target) {
+	/**
+	 * Whether the registered transitions lead from the current state to the target. The current state
+	 * itself counts as reachable. Before the machine is started, this searches from the default
+	 * state.
+	 */
+	public boolean canReach(Superstate target) {
 		requireRegistered(target);
+		return findPath(searchStart(), target) != null;
+	}
+
+	/**
+	 * Sets the goal, and opens the decisions that lead to it.
+	 *
+	 * @throws IllegalStateException if the target can't be reached, see {@link #canReach}. Nothing
+	 *     changes in that case.
+	 */
+	public void setTarget(Superstate target) {
+		if (!canReach(target)) {
+			Superstate from = searchStart();
+			throw new IllegalStateException(
+					key
+							+ " can't reach "
+							+ target.getName()
+							+ " from "
+							+ (from == null ? "nowhere: it has no default state" : from.getName())
+							+ (state == null ? " (not started)" : ""));
+		}
+
 		targetState = target;
 		openDecisions();
 	}
@@ -163,7 +203,17 @@ public class StateMachine implements Subsystem {
 		return targetState;
 	}
 
-	private void transitionTo(Superstate next) {
+	/**
+	 * The current state, or the default state (null if not set) if the machine has not been started.
+	 */
+	private Superstate searchStart() {
+		return state != null ? state : defaultState;
+	}
+
+	/**
+	 * @param starting whether this enters the default state in {@link #start}
+	 */
+	private void transitionTo(Superstate next, boolean starting) {
 		Map<Subsystem, State> entering = next.getSubstates().getStates();
 
 		for (Subsystem subsystem : entering.keySet()) {
@@ -177,7 +227,14 @@ public class StateMachine implements Subsystem {
 		activeSubstates.putAll(entering);
 		openDecisions();
 
-		entering.forEach((subsystem, substate) -> substate.onEnter(subsystem));
+		entering.forEach(
+				(subsystem, substate) -> {
+					if (starting && substate instanceof Superstate) {
+						((Superstate) substate).onParentStart();
+					} else {
+						substate.onEnter(subsystem);
+					}
+				});
 
 		for (SmTrigger trigger : transitions.getOrDefault(state, Map.of()).values()) {
 			trigger.reset();
@@ -197,14 +254,36 @@ public class StateMachine implements Subsystem {
 			return;
 		}
 
+		List<Superstate> path = findPath(state, targetState);
+
+		if (path == null || path.isEmpty()) {
+			return; // the target can't be reached from here, or the machine is already there
+		}
+
+		for (SmDecision decision : transitions.get(state).get(path.get(0)).getDecisions()) {
+			decision.override(true);
+		}
+	}
+
+	/**
+	 * Finds the shortest path along the registered transitions.
+	 *
+	 * @return the states after the first one, up to and including the target. Empty if both are the
+	 *     same, null if there is no path.
+	 */
+	private List<Superstate> findPath(Superstate from, Superstate target) {
+		if (from == null) {
+			return null;
+		}
+
 		Queue<Superstate> open = new ArrayDeque<>();
 		Set<Superstate> visited = new HashSet<>();
 		Map<Superstate, Superstate> parent = new HashMap<>();
-		open.add(state);
-		visited.add(state);
+		open.add(from);
+		visited.add(from);
 
 		Superstate current;
-		while ((current = open.poll()) != targetState && current != null) {
+		while ((current = open.poll()) != target && current != null) {
 			List<Superstate> options =
 					new ArrayList<>(transitions.getOrDefault(current, Map.of()).keySet());
 			options.sort(Comparator.comparing(Superstate::getName));
@@ -218,21 +297,14 @@ public class StateMachine implements Subsystem {
 		}
 
 		if (current == null) {
-			return; // the target can't be reached from here
+			return null;
 		}
 
-		if (current == state) {
-			return; // already there
+		LinkedList<Superstate> path = new LinkedList<>();
+		for (; current != from; current = parent.get(current)) {
+			path.addFirst(current);
 		}
-
-		// Walk back to the first step out of the current state
-		while (parent.get(current) != state) {
-			current = parent.get(current);
-		}
-
-		for (SmDecision decision : transitions.get(state).get(current).getDecisions()) {
-			decision.override(true);
-		}
+		return path;
 	}
 
 	@Override
@@ -248,7 +320,7 @@ public class StateMachine implements Subsystem {
 		if (outgoing != null) {
 			for (Entry<Superstate, SmTrigger> transition : outgoing.entrySet()) {
 				if (transition.getValue().getAsBoolean()) {
-					transitionTo(transition.getKey());
+					transitionTo(transition.getKey(), false);
 					break;
 				}
 			}

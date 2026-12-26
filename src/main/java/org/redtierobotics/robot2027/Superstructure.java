@@ -7,11 +7,8 @@ import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.Seconds;
-import static org.wpilib.units.Units.Value;
 
 import com.ctre.phoenix6.hardware.CANrange;
-import java.util.Set;
-import org.redtierobotics.lib.io.IMotor.ControlMode;
 import org.redtierobotics.lib.subsystem.TalonFxSubsystem;
 import org.redtierobotics.lib.subsystem.statemachine.SmDecision;
 import org.redtierobotics.lib.subsystem.statemachine.SmTrigger;
@@ -19,18 +16,24 @@ import org.redtierobotics.lib.subsystem.statemachine.State;
 import org.redtierobotics.lib.subsystem.statemachine.StateMachine;
 import org.redtierobotics.lib.subsystem.statemachine.Substates;
 import org.redtierobotics.lib.subsystem.statemachine.Superstate;
+import org.redtierobotics.robot2027.mechanisms.Arm;
+import org.redtierobotics.robot2027.mechanisms.Elevator;
+import org.redtierobotics.robot2027.mechanisms.EndEffector;
+import org.redtierobotics.robot2027.mechanisms.Indexer;
+import org.redtierobotics.robot2027.mechanisms.IntakePivot;
+import org.redtierobotics.robot2027.mechanisms.IntakeRoller;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.smartdashboard.Mechanism2d;
 import org.wpilib.smartdashboard.MechanismLigament2d;
 import org.wpilib.telemetry.Telemetry;
 
 public class Superstructure {
-	public final TalonFxSubsystem arm = Mechanisms.arm();
-	public final TalonFxSubsystem elevator = Mechanisms.elevator();
-	public final TalonFxSubsystem endEffector = Mechanisms.endEffector();
-	public final TalonFxSubsystem indexer = Mechanisms.indexer();
-	public final TalonFxSubsystem intakePivot = Mechanisms.intakePivot();
-	public final TalonFxSubsystem intakeRoller = Mechanisms.intakeRoller();
+	public final TalonFxSubsystem arm = Arm.CONFIG.createSubsystem();
+	public final TalonFxSubsystem elevator = Elevator.CONFIG.createSubsystem();
+	public final TalonFxSubsystem endEffector = EndEffector.CONFIG.createSubsystem();
+	public final TalonFxSubsystem indexer = Indexer.CONFIG.createSubsystem();
+	public final TalonFxSubsystem intakePivot = IntakePivot.CONFIG.createSubsystem();
+	public final TalonFxSubsystem intakeRoller = IntakeRoller.CONFIG.createSubsystem();
 	private final CANrange indexerSensor = Ports.INDEXER_SENSOR.getCANrange();
 
 	public final StateMachine sm = new StateMachine("Superstructure");
@@ -50,54 +53,43 @@ public class Superstructure {
 			new MechanismLigament2d("intake", Inches.of(12).in(Meters), 0);
 
 	Superstructure() {
-		// Substates
-		State armOff = offState(arm);
-		State elevatorOff = offState(elevator);
-		State endEffectorOff = offState(endEffector);
-		State indexerOff = offState(indexer);
-		State pivotOff = offState(intakePivot);
-		State rollerOff = offState(intakeRoller);
+		// Substates, from the config of each mechanism
+		State armOff = arm.getSubstate("Off");
+		State armHome = arm.getSubstate("Home");
+		State armDown = arm.getSubstate("Down");
+		State armPreScore = arm.getSubstate("PreScore");
+		State armScore = arm.getSubstate("Score");
 
-		State armHome = armState(0, "Home");
-		State armDown = armState(-180, "Down");
-		State armPreScore = armState(45, "PreScore");
-		State armScore = armState(60, "Score");
+		State elevatorOff = elevator.getSubstate("Off");
+		State elevatorHome = elevator.getSubstate("Home");
+		State elevatorGrab = elevator.getSubstate("Grab");
+		State elevatorIntake = elevator.getSubstate("Intake");
+		State elevatorPreScore = elevator.getSubstate("PreScore");
+		State elevatorScore = elevator.getSubstate("Score");
 
-		State elevatorHome = elevatorState(0, "Home");
-		State elevatorGrab = elevatorState(24, "Grab");
-		State elevatorIntake = elevatorState(26, "Intake");
-		State elevatorPreScore = elevatorState(60, "PreScore");
-		State elevatorScore = elevatorState(55, "Score");
+		State endEffectorOff = endEffector.getSubstate("Off");
+		State endEffectorStop = endEffector.getSubstate("Stop");
+		State endEffectorGrab = endEffector.getSubstate("Grab");
+		State endEffectorEject = endEffector.getSubstate("Eject");
 
-		State endEffectorStop = rollerState(endEffector, 0, "Stop");
-		State endEffectorGrab = rollerState(endEffector, 5, "Grab");
-		State endEffectorEject = rollerState(endEffector, -5, "Eject");
+		State indexerOff = indexer.getSubstate("Off");
+		State indexerStop = indexer.getSubstate("Stop");
+		State indexerIndex = indexer.getSubstate("Index");
 
-		State indexerStop = rollerState(indexer, 0, "Stop");
-		State indexerIndex = rollerState(indexer, 10, "Index");
+		State pivotOff = intakePivot.getSubstate("Off");
+		State pivotHome = intakePivot.getSubstate("Home");
+		State pivotDown = intakePivot.getSubstate("Down");
 
-		State pivotHome = pivotState(110, "Home");
-		State pivotDown = pivotState(0, "Down");
+		State rollerOff = intakeRoller.getSubstate("Off");
+		State rollerStop = intakeRoller.getSubstate("Stop");
+		State rollerIntake = intakeRoller.getSubstate("Intake");
 
-		State rollerStop = rollerState(intakeRoller, 0, "Stop");
-		State rollerIntake = rollerState(intakeRoller, 20, "Intake");
-
-		sm.registerSubsystem(arm, Set.of(armOff, armHome, armDown, armPreScore, armScore))
-				.registerSubsystem(
-						elevator,
-						Set.of(
-								elevatorOff,
-								elevatorHome,
-								elevatorGrab,
-								elevatorIntake,
-								elevatorPreScore,
-								elevatorScore))
-				.registerSubsystem(
-						endEffector,
-						Set.of(endEffectorOff, endEffectorStop, endEffectorGrab, endEffectorEject))
-				.registerSubsystem(indexer, Set.of(indexerOff, indexerStop, indexerIndex))
-				.registerSubsystem(intakePivot, Set.of(pivotOff, pivotHome, pivotDown))
-				.registerSubsystem(intakeRoller, Set.of(rollerOff, rollerStop, rollerIntake));
+		sm.registerSubsystem(arm, arm.getSubstates())
+				.registerSubsystem(elevator, elevator.getSubstates())
+				.registerSubsystem(endEffector, endEffector.getSubstates())
+				.registerSubsystem(indexer, indexer.getSubstates())
+				.registerSubsystem(intakePivot, intakePivot.getSubstates())
+				.registerSubsystem(intakeRoller, intakeRoller.getSubstates());
 
 		// Superstates
 		// Nothing is powered until the first goal, so enabling the robot does not move it
@@ -224,38 +216,12 @@ public class Superstructure {
 		return sm.createSuperstate(Substates.of(substates), name);
 	}
 
-	private static State offState(TalonFxSubsystem subsystem) {
-		return subsystem.getControlModeState(ControlMode.NEUTRAL, Value.of(0), "Off");
-	}
-
-	private State armState(double degrees, String name) {
-		return arm.getControlModeState(
-				ControlMode.POSITION_VOLTAGE_TRAPEZOIDAL, Degrees.of(degrees), name);
-	}
-
-	private State elevatorState(double inches, String name) {
-		return elevator.getControlModeState(
-				ControlMode.POSITION_VOLTAGE_TRAPEZOIDAL,
-				Mechanisms.elevatorAngle(Inches.of(inches)),
-				name);
-	}
-
-	private State pivotState(double degrees, String name) {
-		return intakePivot.getControlModeState(
-				ControlMode.POSITION_VOLTAGE, Degrees.of(degrees), name);
-	}
-
-	private static State rollerState(TalonFxSubsystem roller, double rps, String name) {
-		return roller.getControlModeState(
-				ControlMode.VELOCITY_VOLTAGE, RotationsPerSecond.of(rps), name);
-	}
-
 	private boolean armAtTarget() {
 		return arm.motor.positionIsNear(Degrees.of(3));
 	}
 
 	private boolean elevatorAtTarget() {
-		return elevator.motor.positionIsNear(Mechanisms.elevatorAngle(Centimeters.of(0.5)));
+		return elevator.motor.positionIsNear(Elevator.toAngle(Centimeters.of(0.5)));
 	}
 
 	/** The indexer and intake roller are left out, since their speed does not matter. */
@@ -281,8 +247,7 @@ public class Superstructure {
 	public void log() {
 		sm.log();
 
-		elevatorLigament.setLength(
-				Mechanisms.elevatorHeight(elevator.motor.getPosition()).in(Meters));
+		elevatorLigament.setLength(Elevator.toHeight(elevator.motor.getPosition()).in(Meters));
 		armLigament.setAngle(arm.motor.getPosition().in(Degrees));
 		intakeLigament.setAngle(intakePivot.motor.getPosition().in(Degrees));
 		Telemetry.log("m2d", mechanism);

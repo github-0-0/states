@@ -1,8 +1,10 @@
 package org.redtierobotics.robot2027;
 
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.CANrange;
-import com.ctre.phoenix6.hardware.TalonFX;
+import org.redtierobotics.lib.config.MotorConfig;
+import org.redtierobotics.lib.config.MotorConfig.MotorModel;
 import org.redtierobotics.robot2027.Constants.Canbus;
 
 public enum Ports {
@@ -23,8 +25,8 @@ public enum Ports {
 		this.canbus = canbus;
 	}
 
-	public TalonFX getTalonFX() {
-		return new TalonFX(id, canbus);
+	public MotorConfig motor(String name, MotorModel model, TalonFXConfiguration settings) {
+		return new MotorConfig(name, model, id, canbus, settings);
 	}
 
 	public CANrange getCANrange() {

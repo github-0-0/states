@@ -273,6 +273,25 @@ public class ITalonFX implements IMotor {
 		DogLog.log(key + "/target", targetPosition);
 	}
 
+	@Override
+	public void setControlOptions(ControlOptions options) {
+		setSlot(options.slot());
+
+		dutyCycleOut.withEnableFOC(options.foc());
+		voltageOut.withEnableFOC(options.foc());
+		positionVoltage.withEnableFOC(options.foc());
+		velocityVoltage.withEnableFOC(options.foc());
+		motionMagicVoltage.withEnableFOC(options.foc());
+		motionMagicVelocityVoltage.withEnableFOC(options.foc());
+		motionMagicExpoVoltage.withEnableFOC(options.foc());
+
+		// Each request only uses the ones in its own unit
+		positionVoltageFeedforward = Volts.of(options.feedforward());
+		velocityVoltageFeedforward = Volts.of(options.feedforward());
+		positionCurrentFeedforward = Amps.of(options.feedforward());
+		velocityCurrentFeedforward = Amps.of(options.feedforward());
+	}
+
 	public void setSlot(int slot) {
 		positionVoltage.withSlot(slot);
 		velocityVoltage.withSlot(slot);

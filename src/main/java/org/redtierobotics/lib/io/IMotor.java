@@ -50,6 +50,33 @@ public interface IMotor {
 		CURRENT_EXPONENTIAL
 	}
 
+	/**
+	 * What a control mode needs besides its setpoint.
+	 *
+	 * @param foc whether the duty cycle and voltage modes use FOC. The current modes always do.
+	 * @param feedforward volts for the voltage modes, amps for the current modes. Only the position
+	 *     and velocity modes use it.
+	 * @param slot the gain slot, from 0 to 2
+	 */
+	public record ControlOptions(boolean foc, double feedforward, int slot) {
+		public static final ControlOptions DEFAULT = new ControlOptions(true, 0, 0);
+
+		public ControlOptions {
+			if (slot < 0 || slot > 2) {
+				throw new IllegalArgumentException("There is no gain slot " + slot);
+			}
+		}
+	}
+
+	/** Like {@link #setControl(ControlMode, Measure)}, after replacing all options. */
+	default void setControl(ControlMode mode, Measure<?> value, ControlOptions options) {
+		setControlOptions(options);
+		setControl(mode, value);
+	}
+
+	/** Replaces the options, including earlier feedforwards. They apply from the next request on. */
+	void setControlOptions(ControlOptions options);
+
 	default void setControl(ControlMode mode, Measure<?> value) {
 		if (value.baseUnit().getClass().equals(mode.unit)) {
 			switch (mode) {
